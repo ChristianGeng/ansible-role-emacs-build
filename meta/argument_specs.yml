@@ -35,6 +35,21 @@ argument_specs:
         type: str
         default: "0.25.10"
         description: tree-sitter release to build from source (Emacs 30 needs a newer one than distros ship).
+      emacs_bundle_baseline_image:
+        type: str
+        default: ""
+        description: >-
+          Decide which libraries to bundle in a bare container of this image
+          (e.g. ubuntu:22.04) instead of on the host running the role, and
+          start Emacs there.  Set it when the build is for other machines, as
+          CI does for the release tarballs.  Empty checks on the host.
+      emacs_bundle_baseline_packages:
+        type: list
+        elements: str
+        default: ["libgtk-3-0t64|libgtk-3-0"]
+        description: >-
+          Packages a target host is assumed to have on top of the bare image;
+          "|" separates alternatives.  Their libraries are not bundled.
       emacs_set_default:
         type: bool
         default: false

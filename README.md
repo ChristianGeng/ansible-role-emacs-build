@@ -43,7 +43,14 @@ container.
    copies only the libraries the host cannot resolve (on Jammy:
    `libgccjit.so.0`, `libtree-sitter.so.0`, `libgif.so.7`,
    `libwebpdemux.so.2`) into `<prefix>/lib`, where the binary's rpath
-   finds them.
+   finds them.  That is right when the host running the role is the
+   host that runs Emacs.  When it is not (CI building the release
+   tarballs), set `emacs_bundle_baseline_image` (e.g. `ubuntu:22.04`):
+   `files/bundle-in-baseline.sh` then does the check in a bare container
+   of that image with GTK 3 installed
+   (`emacs_bundle_baseline_packages`), bundles what is missing there, and
+   starts Emacs in it.  A build host has libraries a stock target lacks,
+   and the host-side check would leave those out (#10).
 5. **Verify.** `files/check-emacs.sh`: nothing unresolved, the features
    are present, and a live `native-compile` round-trip on the host.
 6. **Link.** `emacs-<version>` and `emacsclient-<version>` into
@@ -84,6 +91,8 @@ See `defaults/main.yml`.  The ones you will touch:
 | `emacs_configure_args`   | gtk3, cairo, tree-sitter, sqlite, aot native comp |
 | `emacs_set_default`      | `false`                                     |
 | `emacs_cleanup`          | `true`                                      |
+| `emacs_bundle_baseline_image` | `""` (check on the host running the role) |
+| `emacs_bundle_baseline_packages` | `libgtk-3-0t64\|libgtk-3-0`        |
 | `emacs_min_free_gb_*`    | `4` (Docker disk), `6` (work disk)          |
 
 ## Usage
@@ -131,9 +140,12 @@ The target needs x86_64 and, for runtime native compilation, `binutils`
 plus the gcc support directory that matches the release the tarball was
 built on — `/usr/lib/gcc/x86_64-linux-gnu/12` on 22.04,
 `/usr/lib/gcc/x86_64-linux-gnu/14` on 24.04 and 26.04, because that is
-where each release's `libgccjit0` comes from.  Everything else the binary
-needs that the distribution does not ship is bundled inside
-`/opt/emacs-<version>/lib`.
+where each release's `libgccjit0` comes from.  It also needs GTK 3
+(`libgtk-3-0`, `libgtk-3-0t64` from 24.04), which any desktop install
+has.  Everything else the binary needs beyond a bare Ubuntu image plus
+GTK 3 (libgccjit, tree-sitter, libgif, libwebp, librsvg, ...) is bundled
+inside `/opt/emacs-<version>/lib`.  CI checks this by starting Emacs in
+a bare `ubuntu:<release>` container with only GTK 3 added.
 
 ### Download
 

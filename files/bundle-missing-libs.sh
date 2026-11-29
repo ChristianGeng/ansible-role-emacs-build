@@ -6,7 +6,6 @@
 #
 # usage: bundle-missing-libs.sh <prefix> <bundle-dir>
 set -euo pipefail
-shopt -s nullglob
 
 prefix=$1
 bundle=$2
@@ -14,9 +13,14 @@ libdir=$prefix/lib
 mkdir -p "$libdir"
 
 missing() {
-    # ldd exits nonzero when any dependency is unresolved; that is the
-    # case we are looking for, not an error.
-    { ldd "$prefix/bin/emacs" "$libdir"/*.so* 2>/dev/null || true; } \
+    # ldd of the binary alone: it lists the whole dependency tree as the
+    # loader resolves it, bundled libraries' own dependencies included
+    # (the binary carries DT_RPATH, which applies to those too; see
+    # build-in-container.sh).  ldd of a bundled library on its own would
+    # not search <prefix>/lib and report false misses.  ldd exits nonzero
+    # when any dependency is unresolved; that is the case we are looking
+    # for, not an error.
+    { ldd "$prefix/bin/emacs" 2>/dev/null || true; } \
         | awk '/not found/ { print $1 }' | sort -u
 }
 
@@ -27,6 +31,10 @@ for _ in 1 2 3 4 5 6; do
     for lib in $libs; do
         if [ ! -e "$bundle/$lib" ]; then
             echo "no $lib in $bundle" >&2
+            exit 1
+        fi
+        if [ -e "$libdir/$lib" ]; then
+            echo "$lib is in $libdir but still unresolved (binary without DT_RPATH?)" >&2
             exit 1
         fi
         cp -L "$bundle/$lib" "$libdir/"

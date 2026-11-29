@@ -82,6 +82,22 @@ emacs_cflags: "-O2 -pipe"
 emacs_min_free_gb_docker: 4
 emacs_min_free_gb_work: 6
 
+# Resolve the libraries to bundle in a bare container of this image
+# instead of on the host running the role.  Empty (the default) keeps
+# the host-side check, which is right when the host running the role is
+# the host that runs Emacs.  Set it when building for other machines, as
+# CI does for the release tarballs (ubuntu:<release>): a build host has
+# libraries a stock target lacks, and those would be left out (#10).
+emacs_bundle_baseline_image: ""
+
+# What a target host is assumed to have on top of the bare image.  A gtk3
+# Emacs needs a GTK desktop, and bundling GTK itself (themes, input
+# modules, gio) would do more harm than good, so GTK and what it pulls in
+# (glib, cairo, pango, X11, fontconfig, ...) stay with the system.  "|"
+# separates alternatives; the first installable one is used.
+emacs_bundle_baseline_packages:
+  - "libgtk-3-0t64|libgtk-3-0"
+
 # Drop the prefix on the host before copying the fresh build in.
 emacs_clean_install: true
 
