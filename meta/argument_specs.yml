@@ -10,7 +10,7 @@ argument_specs:
     options:
       emacs_version:
         type: str
-        default: "30.2"
+        default: "31.1"
         description: Emacs release to build (a tag under https://ftp.gnu.org/gnu/emacs/).
       emacs_base_image:
         type: str

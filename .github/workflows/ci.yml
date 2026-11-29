@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-${{ matrix.ubuntu }}
     timeout-minutes: 300
     strategy:
-      # A regression in one cell must not cancel the rest.  jammy + 30.2 is
+      # A regression in one cell must not cancel the rest.  jammy + 31.1 is
       # what is actually deployed; everything else is under test.
       fail-fast: false
       matrix:

@@ -72,8 +72,10 @@ container.
   `/usr/lib/gcc/x86_64-linux-gnu/12` on 22.04 and
   `/usr/lib/gcc/x86_64-linux-gnu/14` on 24.04 and 26.04, since that is
   where each release's `libgccjit0` comes from.  The role derives the
-  number from the distribution, so you do not have to pass it.  Ubuntu
-  images with `build-essential` have these.
+  number from the distribution, so you do not have to pass it.  On
+  22.04 and 24.04 `build-essential` brings it; on 26.04, whose default
+  gcc is 15 while `libgccjit0` is still built from gcc-14, install
+  `gcc-14` as well.
 - Only `ansible.builtin` modules; `ansible-core` is enough.
 
 ## Variables
@@ -82,7 +84,7 @@ See `defaults/main.yml`.  The ones you will touch:
 
 | variable                 | default                                     |
 |--------------------------|---------------------------------------------|
-| `emacs_version`          | `30.2`                                      |
+| `emacs_version`          | `31.1`                                      |
 | `emacs_prefix`           | `~/local/emacs-{{ emacs_version }}`         |
 | `emacs_bin_dir`          | `~/local/bin`                               |
 | `emacs_work_dir`         | `~/local/build/emacs-build-<ver>/work`      |
@@ -104,13 +106,13 @@ ansible-playbook emacs-build.yml -e emacs_set_default=true --tags link   # relin
 ```
 
 Then point Doom at it.  Doom keys its package build on the Emacs version
-(`.local/straight/build-30.2`), so the install for the previous version
+(`.local/straight/build-31.1`), so the install for the previous version
 stays intact.  On the version change Doom asks whether to rebuild all
 packages; answer yes, or pass `-!` to skip the prompt.
 
 ```sh
-EMACS=~/local/bin/emacs-30.2 ~/doom-emacs/bin/doom sync
-~/local/bin/emacs-30.2 --with-profile doom -nw
+EMACS=~/local/bin/emacs-31.1 ~/doom-emacs/bin/doom sync
+~/local/bin/emacs-31.1 --with-profile doom -nw
 ```
 
 ## Installing a prebuilt build (no compile)
@@ -140,7 +142,8 @@ The target needs x86_64 and, for runtime native compilation, `binutils`
 plus the gcc support directory that matches the release the tarball was
 built on — `/usr/lib/gcc/x86_64-linux-gnu/12` on 22.04,
 `/usr/lib/gcc/x86_64-linux-gnu/14` on 24.04 and 26.04, because that is
-where each release's `libgccjit0` comes from.  It also needs GTK 3
+where each release's `libgccjit0` comes from (on 26.04 that means
+`apt install gcc-14`: the default gcc there is 15).  It also needs GTK 3
 (`libgtk-3-0`, `libgtk-3-0t64` from 24.04), which any desktop install
 has.  Everything else the binary needs beyond a bare Ubuntu image plus
 GTK 3 (libgccjit, tree-sitter, libgif, libwebp, librsvg, ...) is bundled

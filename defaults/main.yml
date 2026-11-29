@@ -10,7 +10,7 @@
 # the binary (lisp dir, native-lisp dir, etc), so the tree must land on
 # the host at the same path it was configured for inside the container.
 
-emacs_version: "30.2"
+emacs_version: "31.1"
 emacs_tarball_url: "https://ftp.gnu.org/gnu/emacs/emacs-{{ emacs_version }}.tar.xz"
 
 # Base image.  Must match the host glibc; deriving it from the facts does
@@ -102,7 +102,7 @@ emacs_bundle_baseline_packages:
 emacs_clean_install: true
 
 # Point {{ emacs_bin_dir }}/emacs and emacsclient at this build.
-# Versioned links (emacs-30.2, emacsclient-30.2) are always created.
+# Versioned links (emacs-31.1, emacsclient-31.1) are always created.
 emacs_set_default: false
 
 # After a verified install: remove the toolchain image, the builder with
