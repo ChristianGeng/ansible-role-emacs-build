@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-${{ matrix.ubuntu }}
     timeout-minutes: 300
     strategy:
-      # A regression in one cell must not cancel the rest.  jammy + 30.2 is
+      # A regression in one cell must not cancel the rest.  jammy + 31.1 is
       # what is actually deployed; everything else is under test.
       fail-fast: false
       matrix:
@@ -189,12 +189,18 @@ jobs:
       # emacs_gcc_version is deliberately NOT passed: the role derives it
       # from the host facts, and this is the only place that proves the
       # derivation is right on each release (#8).
+      #
+      # emacs_bundle_baseline_image: the tarball is for other machines, so
+      # decide what to bundle in a bare ubuntu:<release> container, not on
+      # this runner, which has libgif, libwebp and more that a stock host
+      # lacks (#10).  The role also starts Emacs in that container.
       - name: Build Emacs ${{ env.EMACS_VERSION }} on Ubuntu ${{ env.UBUNTU_VERSION }}
         run: |
           ansible-playbook tests/test.yml \
             -e "emacs_base_image=ubuntu:${UBUNTU_VERSION}" \
             -e "emacs_version=${EMACS_VERSION}" \
-            -e "emacs_prefix=${EMACS_PREFIX}"
+            -e "emacs_prefix=${EMACS_PREFIX}" \
+            -e "emacs_bundle_baseline_image=ubuntu:${UBUNTU_VERSION}"
 
       # The role already verified the build; this asserts the same thing
       # through the versioned symlink a consumer would actually use.
@@ -212,6 +218,26 @@ jobs:
           ls -lh "$tarball"
           cat "$tarball.sha256"
           echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+
+      # What a consumer gets, checked where a consumer is: unpack the
+      # tarball into a fresh ubuntu:<release> container that has only GTK
+      # added (no gcc, no image libraries), as the README's install steps
+      # do, and require that nothing is unresolved and Emacs starts.
+      # Independent of the role's own baseline check, and the test #10
+      # would have failed.
+      - name: Start the tarball in a bare Ubuntu ${{ env.UBUNTU_VERSION }}
+        run: |
+          docker run --rm -v "$PWD:/dist:ro" "ubuntu:${UBUNTU_VERSION}" bash -euo pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends zstd >/dev/null
+            apt-get install -y -qq --no-install-recommends libgtk-3-0t64 >/dev/null 2>&1 \
+              || apt-get install -y -qq --no-install-recommends libgtk-3-0 >/dev/null
+            tar --zstd --no-same-owner -xf "/dist/${0}" -C /opt
+            emacs="/opt/emacs-${1}/bin/emacs"
+            if ldd "$emacs" | grep "not found"; then exit 1; fi
+            "$emacs" --batch --eval "(princ (format \"%s\n\" (emacs-version)))"
+          ' "${{ steps.package.outputs.tarball }}" "${EMACS_VERSION}"
 
       - name: Upload the artifact
         uses: actions/upload-artifact@v4

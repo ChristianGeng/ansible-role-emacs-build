@@ -167,6 +167,59 @@
   ansible.builtin.debug:
     msg: "{{ build.stdout_lines }}"
 
+# ---- baseline bundle (optional) -------------------------------------------------
+#
+# With emacs_bundle_baseline_image set, resolve the binary's libraries in
+# a bare container of the target release instead of on the host running
+# the role.  CI needs this: the runner has libraries a stock host lacks,
+# so the host-side step below would leave them out of the tarball (#10).
+# The host-side step still runs afterwards and then finds nothing to do.
+
+- name: Stage the baseline bundle scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ emacs_build_dir }}/{{ item }}"
+    mode: "0755"
+  loop:
+    - bundle-missing-libs.sh
+    - bundle-in-baseline.sh
+  when: emacs_bundle_baseline_image | length > 0
+
+- name: Check whether the baseline image is already on the daemon
+  ansible.builtin.command:
+    argv: [docker, image, inspect, "{{ emacs_bundle_baseline_image }}"]
+  register: baseline_present
+  changed_when: false
+  failed_when: false
+  when: emacs_bundle_baseline_image | length > 0
+
+- name: Bundle the libraries the baseline lacks, and start Emacs there
+  ansible.builtin.command:
+    argv: "{{ baseline_argv + emacs_bundle_baseline_packages }}"
+  vars:
+    baseline_argv:
+      - docker
+      - run
+      - --rm
+      - -v
+      - "{{ emacs_prefix | dirname }}:{{ emacs_prefix | dirname }}"
+      - -v
+      - "{{ emacs_build_dir }}:{{ emacs_build_dir }}"
+      - "{{ emacs_bundle_baseline_image }}"
+      - bash
+      - "{{ emacs_build_dir }}/bundle-in-baseline.sh"
+      - "{{ emacs_prefix }}"
+      - "{{ emacs_work_dir }}/bundle"
+      - "{{ ansible_user_uid }}:{{ ansible_user_gid }}"
+  register: baseline_bundle
+  changed_when: "'bundled: none' not in baseline_bundle.stdout"
+  when: emacs_bundle_baseline_image | length > 0
+
+- name: Show what the baseline bundle did
+  ansible.builtin.debug:
+    msg: "{{ baseline_bundle.stdout_lines }}"
+  when: emacs_bundle_baseline_image | length > 0
+
 # ---- host side -----------------------------------------------------------------
 
 - name: Bundle the shared libraries the host cannot resolve
@@ -245,6 +298,17 @@
   register: rm_buildkit
   changed_when: rm_buildkit.rc == 0
   failed_when: false
+
+# Only if this run pulled it: someone else may use the same base image.
+- name: Remove the baseline image this run pulled
+  tags: cleanup
+  ansible.builtin.command:
+    argv: [docker, image, rm, "{{ emacs_bundle_baseline_image }}"]
+  when:
+    - emacs_cleanup
+    - emacs_bundle_baseline_image | length > 0
+    - baseline_present.rc | default(0) != 0
+  changed_when: true
 
 - name: Remove sources, objects and the library candidates
   tags: cleanup

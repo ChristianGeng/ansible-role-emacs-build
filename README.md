@@ -43,7 +43,14 @@ container.
    copies only the libraries the host cannot resolve (on Jammy:
    `libgccjit.so.0`, `libtree-sitter.so.0`, `libgif.so.7`,
    `libwebpdemux.so.2`) into `<prefix>/lib`, where the binary's rpath
-   finds them.
+   finds them.  That is right when the host running the role is the
+   host that runs Emacs.  When it is not (CI building the release
+   tarballs), set `emacs_bundle_baseline_image` (e.g. `ubuntu:22.04`):
+   `files/bundle-in-baseline.sh` then does the check in a bare container
+   of that image with GTK 3 installed
+   (`emacs_bundle_baseline_packages`), bundles what is missing there, and
+   starts Emacs in it.  A build host has libraries a stock target lacks,
+   and the host-side check would leave those out (#10).
 5. **Verify.** `files/check-emacs.sh`: nothing unresolved, the features
    are present, and a live `native-compile` round-trip on the host.
 6. **Link.** `emacs-<version>` and `emacsclient-<version>` into
@@ -65,8 +72,10 @@ container.
   `/usr/lib/gcc/x86_64-linux-gnu/12` on 22.04 and
   `/usr/lib/gcc/x86_64-linux-gnu/14` on 24.04 and 26.04, since that is
   where each release's `libgccjit0` comes from.  The role derives the
-  number from the distribution, so you do not have to pass it.  Ubuntu
-  images with `build-essential` have these.
+  number from the distribution, so you do not have to pass it.  On
+  22.04 and 24.04 `build-essential` brings it; on 26.04, whose default
+  gcc is 15 while `libgccjit0` is still built from gcc-14, install
+  `gcc-14` as well.
 - Only `ansible.builtin` modules; `ansible-core` is enough.
 
 ## Variables
@@ -75,7 +84,7 @@ See `defaults/main.yml`.  The ones you will touch:
 
 | variable                 | default                                     |
 |--------------------------|---------------------------------------------|
-| `emacs_version`          | `30.2`                                      |
+| `emacs_version`          | `31.1`                                      |
 | `emacs_prefix`           | `~/local/emacs-{{ emacs_version }}`         |
 | `emacs_bin_dir`          | `~/local/bin`                               |
 | `emacs_work_dir`         | `~/local/build/emacs-build-<ver>/work`      |
@@ -84,6 +93,8 @@ See `defaults/main.yml`.  The ones you will touch:
 | `emacs_configure_args`   | gtk3, cairo, tree-sitter, sqlite, aot native comp |
 | `emacs_set_default`      | `false`                                     |
 | `emacs_cleanup`          | `true`                                      |
+| `emacs_bundle_baseline_image` | `""` (check on the host running the role) |
+| `emacs_bundle_baseline_packages` | `libgtk-3-0t64\|libgtk-3-0`        |
 | `emacs_min_free_gb_*`    | `4` (Docker disk), `6` (work disk)          |
 
 ## Usage
@@ -95,13 +106,13 @@ ansible-playbook emacs-build.yml -e emacs_set_default=true --tags link   # relin
 ```
 
 Then point Doom at it.  Doom keys its package build on the Emacs version
-(`.local/straight/build-30.2`), so the install for the previous version
+(`.local/straight/build-31.1`), so the install for the previous version
 stays intact.  On the version change Doom asks whether to rebuild all
 packages; answer yes, or pass `-!` to skip the prompt.
 
 ```sh
-EMACS=~/local/bin/emacs-30.2 ~/doom-emacs/bin/doom sync
-~/local/bin/emacs-30.2 --with-profile doom -nw
+EMACS=~/local/bin/emacs-31.1 ~/doom-emacs/bin/doom sync
+~/local/bin/emacs-31.1 --with-profile doom -nw
 ```
 
 ## Installing a prebuilt build (no compile)
@@ -131,9 +142,13 @@ The target needs x86_64 and, for runtime native compilation, `binutils`
 plus the gcc support directory that matches the release the tarball was
 built on — `/usr/lib/gcc/x86_64-linux-gnu/12` on 22.04,
 `/usr/lib/gcc/x86_64-linux-gnu/14` on 24.04 and 26.04, because that is
-where each release's `libgccjit0` comes from.  Everything else the binary
-needs that the distribution does not ship is bundled inside
-`/opt/emacs-<version>/lib`.
+where each release's `libgccjit0` comes from (on 26.04 that means
+`apt install gcc-14`: the default gcc there is 15).  It also needs GTK 3
+(`libgtk-3-0`, `libgtk-3-0t64` from 24.04), which any desktop install
+has.  Everything else the binary needs beyond a bare Ubuntu image plus
+GTK 3 (libgccjit, tree-sitter, libgif, libwebp, librsvg, ...) is bundled
+inside `/opt/emacs-<version>/lib`.  CI checks this by starting Emacs in
+a bare `ubuntu:<release>` container with only GTK 3 added.
 
 ### Download
 

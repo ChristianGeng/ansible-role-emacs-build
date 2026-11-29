@@ -19,10 +19,14 @@ fi
 cd "$src"
 
 echo "== configure --prefix=$EMACS_PREFIX"
+# DT_RPATH, not the default DT_RUNPATH: RUNPATH only covers the binary's
+# direct dependencies, so a bundled libgccjit could not find the libisl,
+# libmpc and libmpfr bundled next to it on a host without gcc.  RPATH
+# applies to the whole tree the binary loads.
 # shellcheck disable=SC2086  # the args are meant to split
 ./configure --prefix="$EMACS_PREFIX" $EMACS_CONFIGURE_ARGS \
     CFLAGS="$EMACS_CFLAGS" \
-    LDFLAGS="-Wl,-rpath,$EMACS_PREFIX/lib" > "$EMACS_WORK/configure.log"
+    LDFLAGS="-Wl,--disable-new-dtags,-rpath,$EMACS_PREFIX/lib" > "$EMACS_WORK/configure.log"
 
 echo "== make -j$EMACS_JOBS"
 make -j"$EMACS_JOBS" > "$EMACS_WORK/make.log" 2>&1
